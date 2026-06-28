@@ -1,0 +1,392 @@
+{% extends 'downloader/base.html' %}
+{% load static %}
+
+{% block title %}Media Downloader — Download YouTube Videos Free{% endblock %}
+
+{% block content %}
+
+<!-- ======================================================
+     HERO SECTION
+====================================================== -->
+<section class="hero-section">
+
+  <!-- Animated particles background -->
+  <div class="particles" id="particles" aria-hidden="true"></div>
+
+  <!-- Gradient orbs -->
+  <div class="orb orb-1" aria-hidden="true"></div>
+  <div class="orb orb-2" aria-hidden="true"></div>
+  <div class="orb orb-3" aria-hidden="true"></div>
+
+  <div class="container-xl position-relative">
+    <div class="row justify-content-center text-center">
+      <div class="col-lg-10 col-xl-8">
+
+        <!-- Badge -->
+        <div class="hero-badge animate-fade-in">
+          <i class="bi bi-lightning-charge-fill me-1"></i>
+          Powered by yt-dlp · Fast &amp; Free
+        </div>
+
+        <!-- Heading -->
+        <h1 class="hero-title animate-slide-up">
+          Download YouTube
+          <span class="gradient-text">Videos &amp; Audio</span>
+        </h1>
+
+        <!-- Subtitle -->
+        <p class="hero-subtitle animate-slide-up delay-1">
+          Paste any YouTube URL and download in MP4, MP3, and all available formats.
+          No registration. No watermarks. No limits.
+        </p>
+
+        <!-- Stat pills -->
+        <div class="stat-pills animate-fade-in delay-2">
+          <div class="stat-pill">
+            <i class="bi bi-download"></i>
+            <strong>{{ stats.total }}</strong> total downloads
+          </div>
+          <div class="stat-pill">
+            <i class="bi bi-collection-fill"></i>
+            <strong>10+</strong> formats
+          </div>
+          <div class="stat-pill">
+            <i class="bi bi-shield-check-fill"></i>
+            Secure &amp; private
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ======================================================
+         URL INPUT CARD
+    ====================================================== -->
+    <div class="row justify-content-center mt-4">
+      <div class="col-lg-10 col-xl-8">
+        <div class="glass-card url-card animate-slide-up delay-2" id="urlCard">
+
+          <div class="url-card-header">
+            <i class="bi bi-link-45deg text-accent me-2"></i>
+            <span>Paste your YouTube URL below</span>
+          </div>
+
+          <form id="fetchForm" novalidate>
+            {% csrf_token %}
+            <div class="url-input-group">
+              <div class="url-input-wrapper flex-grow-1">
+                <i class="bi bi-youtube url-input-icon"></i>
+                <input
+                  type="url"
+                  class="form-control url-input"
+                  id="youtubeUrl"
+                  name="url"
+                  placeholder="https://www.youtube.com/watch?v=xxxxxxxx"
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                />
+                <button type="button" class="url-clear-btn" id="clearUrlBtn" title="Clear URL">
+                  <i class="bi bi-x-circle-fill"></i>
+                </button>
+              </div>
+              <button type="submit" class="btn btn-fetch" id="fetchBtn">
+                <i class="bi bi-search me-2"></i>
+                <span id="fetchBtnText">Fetch Video</span>
+                <span class="spinner-border spinner-border-sm ms-2 d-none" id="fetchSpinner"></span>
+              </button>
+            </div>
+
+            <!-- Example URLs -->
+            <div class="url-examples mt-3">
+              <span class="text-muted small">Try:</span>
+              <button type="button" class="url-example-btn" data-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ">
+                Rick Astley
+              </button>
+              <button type="button" class="url-example-btn" data-url="https://www.youtube.com/watch?v=jNQXAC9IVRw">
+                Me at the zoo
+              </button>
+              <button type="button" class="url-example-btn" data-url="https://www.youtube.com/watch?v=9bZkp7q19f0">
+                PSY - Gangnam Style
+              </button>
+            </div>
+
+            <!-- Keyboard hint -->
+            <div class="keyboard-hint mt-2">
+              <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste · <kbd>Enter</kbd> to fetch
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ======================================================
+     LOADING OVERLAY
+====================================================== -->
+<div id="loadingOverlay" class="loading-overlay d-none" aria-live="polite">
+  <div class="loading-content">
+    <div class="loading-spinner">
+      <div class="spinner-ring"></div>
+      <div class="spinner-ring"></div>
+      <div class="spinner-ring"></div>
+      <i class="bi bi-youtube spinner-icon"></i>
+    </div>
+    <p class="loading-text" id="loadingText">Fetching video information...</p>
+    <p class="loading-sub text-muted small">This may take a few seconds</p>
+  </div>
+</div>
+
+<!-- ======================================================
+     VIDEO RESULTS SECTION
+====================================================== -->
+<section class="results-section container-xl py-5 d-none" id="resultsSection">
+
+  <!-- ---- Video Info Card ---- -->
+  <div class="glass-card video-info-card mb-5" id="videoInfoCard">
+    <div class="row g-4 align-items-start">
+
+      <!-- Thumbnail -->
+      <div class="col-lg-4">
+        <div class="thumbnail-wrapper">
+          <img src="" alt="Video thumbnail" class="thumbnail-img" id="videoThumbnail" />
+          <div class="thumbnail-overlay">
+            <i class="bi bi-play-circle-fill play-icon"></i>
+          </div>
+          <div class="duration-badge" id="videoDuration">0:00</div>
+        </div>
+      </div>
+
+      <!-- Meta -->
+      <div class="col-lg-8">
+        <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+          <h2 class="video-title" id="videoTitle">—</h2>
+          <button class="btn btn-icon fav-btn" id="favBtn" title="Add to favourites">
+            <i class="bi bi-heart" id="favIcon"></i>
+          </button>
+        </div>
+
+        <div class="video-meta-grid">
+          <div class="meta-item">
+            <i class="bi bi-person-fill meta-icon"></i>
+            <div>
+              <div class="meta-label">Uploader</div>
+              <div class="meta-value" id="videoUploader">—</div>
+            </div>
+          </div>
+          <div class="meta-item">
+            <i class="bi bi-eye-fill meta-icon"></i>
+            <div>
+              <div class="meta-label">Views</div>
+              <div class="meta-value" id="videoViews">—</div>
+            </div>
+          </div>
+          <div class="meta-item">
+            <i class="bi bi-calendar3 meta-icon"></i>
+            <div>
+              <div class="meta-label">Uploaded</div>
+              <div class="meta-value" id="videoDate">—</div>
+            </div>
+          </div>
+          <div class="meta-item">
+            <i class="bi bi-clock-fill meta-icon"></i>
+            <div>
+              <div class="meta-label">Duration</div>
+              <div class="meta-value" id="videoDurationMeta">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Description -->
+        <div class="video-description-wrap mt-3">
+          <div class="video-description" id="videoDescription"></div>
+          <button class="btn btn-link btn-sm p-0 mt-1 text-accent" id="descToggle">Show more</button>
+        </div>
+
+        <!-- Copy URL button -->
+        <button class="btn btn-outline-secondary btn-sm mt-3" id="copyUrlBtn">
+          <i class="bi bi-clipboard me-1"></i>Copy URL
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---- Download Options ---- -->
+  <div id="formatsSection">
+    <h3 class="section-heading mb-4">
+      <i class="bi bi-collection-play-fill me-2 text-accent"></i>
+      Available Download Formats
+    </h3>
+
+    <!-- Filter tabs -->
+    <div class="format-tabs mb-4" id="formatTabs">
+      <button class="format-tab active" data-filter="all">All Formats</button>
+      <button class="format-tab" data-filter="mp4">
+        <i class="bi bi-camera-video-fill me-1"></i>MP4 Video
+      </button>
+      <button class="format-tab" data-filter="mp3">
+        <i class="bi bi-music-note-beamed me-1"></i>MP3 Audio
+      </button>
+    </div>
+
+    <div class="formats-grid" id="formatsGrid">
+      <!-- Format cards inserted by JS -->
+    </div>
+  </div>
+
+</section>
+
+<!-- ======================================================
+     DOWNLOAD PROGRESS OVERLAY
+====================================================== -->
+<div id="downloadOverlay" class="loading-overlay d-none" aria-live="polite">
+  <div class="loading-content">
+    <div class="loading-spinner">
+      <div class="spinner-ring"></div>
+      <div class="spinner-ring"></div>
+      <div class="spinner-ring"></div>
+      <i class="bi bi-arrow-down-circle spinner-icon"></i>
+    </div>
+    <p class="loading-text" id="downloadStatusText">Preparing your download...</p>
+    <div class="progress download-progress mt-3">
+      <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%"></div>
+    </div>
+    <p class="loading-sub text-muted small mt-2">Please wait — merging streams if necessary</p>
+    <button class="btn-cancel-download mt-4" id="cancelDownloadBtn" type="button">
+      <i class="bi bi-x-circle me-2"></i>Cancel Download
+    </button>
+    <p class="text-muted mt-2" style="font-size:0.72rem;">or press <kbd>Esc</kbd></p>
+  </div>
+</div>
+
+<!-- ======================================================
+     RECENT DOWNLOADS & FAVOURITES
+====================================================== -->
+{% if recent_downloads or favourites %}
+<section class="container-xl py-5">
+  <div class="row g-5">
+
+    {% if recent_downloads %}
+    <div class="col-lg-7">
+      <div class="d-flex align-items-center justify-content-between mb-4">
+        <h3 class="section-heading mb-0">
+          <i class="bi bi-clock-history me-2 text-accent"></i>Recent Downloads
+        </h3>
+        <button class="btn btn-sm btn-outline-danger" id="clearHistoryBtn">
+          <i class="bi bi-trash me-1"></i>Clear
+        </button>
+      </div>
+      <div class="history-list">
+        {% for item in recent_downloads %}
+        <div class="history-item glass-card-sm">
+          <div class="history-icon {% if item.format_type == 'mp3' %}icon-audio{% else %}icon-video{% endif %}">
+            <i class="bi {% if item.format_type == 'mp3' %}bi-music-note-beamed{% else %}bi-camera-video-fill{% endif %}"></i>
+          </div>
+          <div class="history-info flex-grow-1 min-w-0">
+            <div class="history-title text-truncate">{{ item.video_title|default:item.video_url }}</div>
+            <div class="history-meta">
+              <span class="badge badge-format">{{ item.format_type|upper }}</span>
+              <span class="text-muted">{{ item.quality }}</span>
+              <span class="text-muted">·</span>
+              <span class="text-muted">{{ item.file_size_human }}</span>
+            </div>
+          </div>
+          <button class="btn btn-icon btn-sm refetch-btn" data-url="{{ item.video_url }}" title="Fetch again">
+            <i class="bi bi-arrow-repeat"></i>
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if favourites %}
+    <div class="col-lg-5">
+      <h3 class="section-heading mb-4">
+        <i class="bi bi-heart-fill me-2 text-accent"></i>Favourites
+      </h3>
+      <div class="fav-list">
+        {% for fav in favourites %}
+        <div class="fav-item glass-card-sm">
+          {% if fav.video_thumbnail %}
+          <img src="{{ fav.video_thumbnail }}" alt="" class="fav-thumb" loading="lazy" />
+          {% else %}
+          <div class="fav-thumb fav-thumb-placeholder">
+            <i class="bi bi-youtube"></i>
+          </div>
+          {% endif %}
+          <div class="fav-info flex-grow-1 min-w-0">
+            <div class="fav-title text-truncate">{{ fav.video_title }}</div>
+            <div class="text-muted small">{{ fav.uploader }}</div>
+          </div>
+          <button class="btn btn-icon btn-sm refetch-btn" data-url="{{ fav.video_url }}" title="Fetch">
+            <i class="bi bi-play-fill"></i>
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</section>
+{% endif %}
+
+<!-- ======================================================
+     FEATURES SECTION
+====================================================== -->
+<section class="features-section container-xl py-5">
+  <div class="text-center mb-5">
+    <h2 class="section-heading">Why Media Downloader?</h2>
+    <p class="text-muted">Everything you need, nothing you don't.</p>
+  </div>
+  <div class="row g-4">
+    <div class="col-md-6 col-lg-3">
+      <div class="feature-card glass-card-sm text-center">
+        <div class="feature-icon"><i class="bi bi-lightning-charge-fill"></i></div>
+        <h5 class="feature-title">Blazing Fast</h5>
+        <p class="text-muted small">Powered by yt-dlp for the fastest possible extraction and download speeds.</p>
+      </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+      <div class="feature-card glass-card-sm text-center">
+        <div class="feature-icon"><i class="bi bi-collection-fill"></i></div>
+        <h5 class="feature-title">All Formats</h5>
+        <p class="text-muted small">MP4 from 144p to 4K, MP3 from 64 to 320 kbps — every available format.</p>
+      </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+      <div class="feature-card glass-card-sm text-center">
+        <div class="feature-icon"><i class="bi bi-shield-check-fill"></i></div>
+        <h5 class="feature-title">Secure</h5>
+        <p class="text-muted small">CSRF protection, input sanitisation, and temporary file cleanup — your data stays safe.</p>
+      </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+      <div class="feature-card glass-card-sm text-center">
+        <div class="feature-icon"><i class="bi bi-phone-fill"></i></div>
+        <h5 class="feature-title">Mobile Ready</h5>
+        <p class="text-muted small">Fully responsive design that works beautifully on any device size.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Pass CSRF token and URLs to JS
+  window.MD_CONFIG = {
+    fetchUrl: "{% url 'downloader:fetch_info' %}",
+    downloadMp4Url: "{% url 'downloader:download_mp4' %}",
+    downloadMp3Url: "{% url 'downloader:download_mp3' %}",
+    toggleFavUrl: "{% url 'downloader:toggle_favourite' %}",
+    clearHistoryUrl: "{% url 'downloader:clear_history' %}",
+    csrfToken: "{{ csrf_token }}",
+  };
+</script>
+<script src="{% static 'downloader/js/app.js' %}"></script>
+{% endblock %}
